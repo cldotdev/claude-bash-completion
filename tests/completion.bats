@@ -50,6 +50,12 @@ _simulate_line() {
   _claude_bash_completion
 }
 
+# Helper: stub out compopt, which bash-completion's filedir calls and which
+# fails outside a live completion such as the simulated ones here.
+_stub_compopt() {
+  compopt() { :; }
+}
+
 # Helper: derive COMP_LINE and COMP_POINT from COMP_WORDS and COMP_CWORD,
 # the way bash hands them to a completion function. The package parser reads
 # the line rather than the words, so the fallback and the bash-completion
@@ -185,6 +191,20 @@ setup() {
   [[ "$joined" == *" claude-sonnet-5-5[1m] "* ]]
 }
 
+@test "--model completes with claude-opus-5-6 and its 1M variant" {
+  _simulate_completion "claude" "--model" "claude-opus-5-6" -- 2
+  local joined=" ${COMPREPLY[*]} "
+  [[ "$joined" == *" claude-opus-5-6 "* ]]
+  [[ "$joined" == *" claude-opus-5-6[1m] "* ]]
+}
+
+@test "--model completes with claude-sonnet-5-6 and its 1M variant" {
+  _simulate_completion "claude" "--model" "claude-sonnet-5-6" -- 2
+  local joined=" ${COMPREPLY[*]} "
+  [[ "$joined" == *" claude-sonnet-5-6 "* ]]
+  [[ "$joined" == *" claude-sonnet-5-6[1m] "* ]]
+}
+
 @test "--model completes with claude-haiku-5-5 and its 1M variant" {
   _simulate_completion "claude" "--model" "" -- 2
   local joined=" ${COMPREPLY[*]} "
@@ -294,13 +314,16 @@ setup() {
 
 @test "/code-review with -- completes all of its flags" {
   _simulate_completion "claude" "/code-review" "--" -- 2
-  [[ "${#COMPREPLY[@]}" -eq 5 ]]
+  [[ "${#COMPREPLY[@]}" -eq 8 ]]
   local joined=" ${COMPREPLY[*]} "
   [[ "$joined" == *" --comment "* ]]
   [[ "$joined" == *" --fix "* ]]
+  [[ "$joined" == *" --include-nits "* ]]
+  [[ "$joined" == *" --include-pre-existing "* ]]
   [[ "$joined" == *" --max-findings "* ]]
   [[ "$joined" == *" --no-post "* ]]
   [[ "$joined" == *" --post "* ]]
+  [[ "$joined" == *" --stack "* ]]
 }
 
 @test "/code-review with --m completes to --max-findings" {
@@ -333,9 +356,9 @@ setup() {
   [[ "$joined" != *" --max-findings "* ]]
 }
 
-@test "--desktop is not in flags" {
+@test "--desktop is in flags" {
   local joined=" ${_CLAUDE_FLAGS[*]} "
-  [[ "$joined" != *" --desktop "* ]]
+  [[ "$joined" == *" --desktop "* ]]
 }
 
 @test "/plugin completes with subcommands" {
@@ -443,8 +466,8 @@ setup() {
   [[ "$joined" == *" /rate-limit-options "* ]]
 }
 
-@test "_CLAUDE_BUILTIN_COMMANDS array has 134 entries" {
-  [[ "${#_CLAUDE_BUILTIN_COMMANDS[@]}" -eq 134 ]]
+@test "_CLAUDE_BUILTIN_COMMANDS array has 142 entries" {
+  [[ "${#_CLAUDE_BUILTIN_COMMANDS[@]}" -eq 142 ]]
 }
 
 @test "/artifact-diagramming is in builtin commands" {
@@ -564,10 +587,16 @@ setup() {
 
 @test "commands gated off by default are not in builtin commands" {
   local joined=" ${_CLAUDE_BUILTIN_COMMANDS[*]} "
+  [[ "$joined" != *" /access "* ]]
+  [[ "$joined" != *" /big-bets "* ]]
+  [[ "$joined" != *" /claude-approvals "* ]]
   [[ "$joined" != *" /cloud-plugins "* ]]
+  [[ "$joined" != *" /eval-builder "* ]]
+  [[ "$joined" != *" /notifications "* ]]
   [[ "$joined" != *" /project "* ]]
   [[ "$joined" != *" /restart "* ]]
   [[ "$joined" != *" /send-to-project "* ]]
+  [[ "$joined" != *" /tags "* ]]
   [[ "$joined" != *" /update "* ]]
   [[ "$joined" != *" /use-case "* ]]
 }
@@ -587,10 +616,44 @@ setup() {
   [[ "$joined" != *" /import "* ]]
 }
 
-@test "/desktop and its /app alias are not in builtin commands" {
+@test "/desktop and its /app alias are in builtin commands" {
   local joined=" ${_CLAUDE_BUILTIN_COMMANDS[*]} "
-  [[ "$joined" != *" /desktop "* ]]
-  [[ "$joined" != *" /app "* ]]
+  [[ "$joined" == *" /desktop "* ]]
+  [[ "$joined" == *" /app "* ]]
+}
+
+@test "/changelog and its /release-notes alias are in builtin commands" {
+  local joined=" ${_CLAUDE_BUILTIN_COMMANDS[*]} "
+  [[ "$joined" == *" /changelog "* ]]
+  [[ "$joined" == *" /release-notes "* ]]
+}
+
+@test "/slides and /whiteboard are in builtin commands" {
+  local joined=" ${_CLAUDE_BUILTIN_COMMANDS[*]} "
+  [[ "$joined" == *" /slides "* ]]
+  [[ "$joined" == *" /whiteboard "* ]]
+}
+
+@test "/ship and /steward complete along with their aliases" {
+  _simulate_completion "claude" "/ship" -- 1
+  local joined=" ${COMPREPLY[*]} "
+  [[ "$joined" == *" /ship "* ]]
+  [[ "$joined" == *" /ship:review "* ]]
+  [[ "$joined" == *" /ship:steward "* ]]
+  _simulate_completion "claude" "/stew" -- 1
+  [[ "${#COMPREPLY[@]}" -eq 1 ]]
+  [[ "${COMPREPLY[0]}" == "/steward" ]]
+}
+
+@test "a command alias completes past its colon" {
+  _simulate_line "claude /ship:r"
+  [[ "${#COMPREPLY[@]}" -eq 1 ]]
+  [[ "${COMPREPLY[0]}" == "review" ]]
+}
+
+@test "/design-login is no longer in builtin commands" {
+  local joined=" ${_CLAUDE_BUILTIN_COMMANDS[*]} "
+  [[ "$joined" != *" /design-login "* ]]
 }
 
 @test "/radio is in builtin commands" {
@@ -771,8 +834,14 @@ setup() {
   [[ "$joined" == *" --advisor "* ]]
 }
 
-@test "_CLAUDE_FLAGS array has 82 entries" {
-  [[ "${#_CLAUDE_FLAGS[@]}" -eq 82 ]]
+@test "--allow-account-switch and --metadata are in flags" {
+  local joined=" ${_CLAUDE_FLAGS[*]} "
+  [[ "$joined" == *" --allow-account-switch "* ]]
+  [[ "$joined" == *" --metadata "* ]]
+}
+
+@test "_CLAUDE_FLAGS array has 85 entries" {
+  [[ "${#_CLAUDE_FLAGS[@]}" -eq 85 ]]
 }
 
 # --- subcommand completions ---
@@ -891,8 +960,64 @@ setup() {
   [[ "$joined" == *" self-hosted-runner "* ]]
 }
 
-@test "_CLAUDE_SUBCOMMANDS array has 26 entries" {
-  [[ "${#_CLAUDE_SUBCOMMANDS[@]}" -eq 26 ]]
+@test "accept-program and self-hosted-agent-proxy are in subcommands" {
+  local joined=" ${_CLAUDE_SUBCOMMANDS[*]} "
+  [[ "$joined" == *" accept-program "* ]]
+  [[ "$joined" == *" self-hosted-agent-proxy "* ]]
+}
+
+@test "claude accept-program completes with its own flags" {
+  _simulate_completion "claude" "accept-program" "--" -- 2
+  [[ "${#COMPREPLY[@]}" -eq 1 ]]
+  [[ "${COMPREPLY[0]}" == "--help" ]]
+}
+
+@test "claude gateway --check completes with check names" {
+  _simulate_completion "claude" "gateway" "--ch" -- 2
+  [[ "${#COMPREPLY[@]}" -eq 1 ]]
+  [[ "${COMPREPLY[0]}" == "--check" ]]
+  _simulate_completion "claude" "gateway" "--check" "" -- 3
+  [[ "${#COMPREPLY[@]}" -eq 1 ]]
+  [[ "${COMPREPLY[0]}" == "config" ]]
+}
+
+@test "claude mcp add completes with --web" {
+  _simulate_completion "claude" "mcp" "add" "--w" -- 3
+  [[ "${#COMPREPLY[@]}" -eq 1 ]]
+  [[ "${COMPREPLY[0]}" == "--web" ]]
+}
+
+@test "claude self-hosted-agent-proxy completes with its sub-subcommands" {
+  _simulate_completion "claude" "self-hosted-agent-proxy" "" -- 2
+  [[ "${#COMPREPLY[@]}" -eq 4 ]]
+  local joined=" ${COMPREPLY[*]} "
+  [[ "$joined" == *" doctor "* ]]
+  [[ "$joined" == *" download "* ]]
+  [[ "$joined" == *" run "* ]]
+  [[ "$joined" == *" status "* ]]
+}
+
+@test "claude self-hosted-agent-proxy completes with its own flags" {
+  _simulate_completion "claude" "self-hosted-agent-proxy" "run" "--" -- 3
+  [[ "${#COMPREPLY[@]}" -eq 3 ]]
+  local joined=" ${COMPREPLY[*]} "
+  [[ "$joined" == *" --api-url "* ]]
+  [[ "$joined" == *" --key-file "* ]]
+  [[ "$joined" == *" --help "* ]]
+  _simulate_completion "claude" "self-hosted-agent-proxy" "run" "" -- 3
+  [[ "${#COMPREPLY[@]}" -eq 0 ]]
+}
+
+@test "claude self-hosted-agent-proxy --key-file completes with paths" {
+  touch "$BATS_TEST_TMPDIR/agent-proxy-key"
+  _stub_compopt
+  _simulate_completion "claude" "self-hosted-agent-proxy" "run" "--key-file" "$BATS_TEST_TMPDIR/agent" -- 4
+  [[ "${#COMPREPLY[@]}" -eq 1 ]]
+  [[ "${COMPREPLY[0]}" == "$BATS_TEST_TMPDIR/agent-proxy-key" ]]
+}
+
+@test "_CLAUDE_SUBCOMMANDS array has 28 entries" {
+  [[ "${#_CLAUDE_SUBCOMMANDS[@]}" -eq 28 ]]
 }
 
 @test "slash command completion still works at position 1" {
@@ -1232,9 +1357,7 @@ setup() {
 
 @test "claude self-hosted-runner --hold-idle-file completes with paths" {
   touch "$BATS_TEST_TMPDIR/hold-marker"
-  # bash-completion's filedir calls compopt, which fails outside a live
-  # completion such as this simulated one, so stub it out.
-  compopt() { :; }
+  _stub_compopt
   _simulate_completion "claude" "self-hosted-runner" "--hold-idle-file" "$BATS_TEST_TMPDIR/hold-m" -- 3
   [[ "${#COMPREPLY[@]}" -eq 1 ]]
   [[ "${COMPREPLY[0]}" == "$BATS_TEST_TMPDIR/hold-marker" ]]
@@ -1242,8 +1365,9 @@ setup() {
 
 @test "claude self-hosted-runner completes with its sub-subcommands" {
   _simulate_completion "claude" "self-hosted-runner" "" -- 2
-  [[ "${#COMPREPLY[@]}" -eq 3 ]]
+  [[ "${#COMPREPLY[@]}" -eq 4 ]]
   local joined=" ${COMPREPLY[*]} "
+  [[ "$joined" == *" decode-token "* ]]
   [[ "$joined" == *" doctor "* ]]
   [[ "$joined" == *" orchestrator "* ]]
   [[ "$joined" == *" setup "* ]]
@@ -1251,9 +1375,10 @@ setup() {
 
 @test "claude self-hosted-runner orchestrator completes with its own flags" {
   _simulate_completion "claude" "self-hosted-runner" "orchestrator" "--hook-" -- 3
-  [[ "${#COMPREPLY[@]}" -eq 2 ]]
+  [[ "${#COMPREPLY[@]}" -eq 3 ]]
   local joined=" ${COMPREPLY[*]} "
   [[ "$joined" == *" --hook-concurrency "* ]]
+  [[ "$joined" == *" --hook-label "* ]]
   [[ "$joined" == *" --hook-timeout "* ]]
   _simulate_completion "claude" "self-hosted-runner" "orchestrator" "--shut" -- 3
   [[ "${#COMPREPLY[@]}" -eq 1 ]]
@@ -1269,6 +1394,45 @@ setup() {
   local joined=" ${COMPREPLY[*]} "
   [[ "$joined" == *" disk "* ]]
   [[ "$joined" == *" memory "* ]]
+}
+
+@test "claude self-hosted-runner completes with its folder, token, and log flags" {
+  _simulate_completion "claude" "self-hosted-runner" "--" -- 2
+  local joined=" ${COMPREPLY[*]} "
+  [[ "$joined" == *" --hide-token-from-sandbox "* ]]
+  [[ "$joined" == *" --log-file-no-follow "* ]]
+  [[ "$joined" == *" --no-agent-proxy-session-tokens "* ]]
+  [[ "$joined" == *" --repository-folder "* ]]
+  [[ "$joined" == *" --start-dir "* ]]
+}
+
+@test "--health-host completes with its one accepted address" {
+  _simulate_completion "claude" "self-hosted-runner" "--health-host" "" -- 3
+  [[ "${#COMPREPLY[@]}" -eq 1 ]]
+  [[ "${COMPREPLY[0]}" == "127.0.0.1" ]]
+}
+
+@test "claude self-hosted-runner and its orchestrator offer --health-host" {
+  _simulate_completion "claude" "self-hosted-runner" "--health-h" -- 2
+  [[ "${COMPREPLY[*]}" == "--health-host" ]]
+  _simulate_completion "claude" "self-hosted-runner" "orchestrator" "--health-h" -- 3
+  [[ "${COMPREPLY[*]}" == "--health-host" ]]
+}
+
+@test "claude self-hosted-runner orchestrator completes with --no-agent-proxy-session-tokens" {
+  _simulate_completion "claude" "self-hosted-runner" "orchestrator" "--no-" -- 3
+  [[ "${#COMPREPLY[@]}" -eq 1 ]]
+  [[ "${COMPREPLY[0]}" == "--no-agent-proxy-session-tokens" ]]
+}
+
+@test "claude self-hosted-runner decode-token completes with its own flags" {
+  _simulate_completion "claude" "self-hosted-runner" "decode-token" "--" -- 3
+  [[ "${#COMPREPLY[@]}" -eq 5 ]]
+  local joined=" ${COMPREPLY[*]} "
+  [[ "$joined" == *" --api-url "* ]]
+  [[ "$joined" == *" --header "* ]]
+  [[ "$joined" == *" --no-check-expiry "* ]]
+  [[ "$joined" == *" --no-verify "* ]]
 }
 
 @test "deprecated self-hosted-runner flag aliases are left out" {
@@ -1375,8 +1539,20 @@ setup() {
   [[ "${COMPREPLY[0]}" == "SetGoal" ]]
 }
 
+@test "MCP, cloud session, and sharing tools are in tool names" {
+  local joined=" ${_CLAUDE_TOOL_NAMES[*]} "
+  [[ "$joined" == *" CodeHost "* ]]
+  [[ "$joined" == *" McpEvents "* ]]
+  [[ "$joined" == *" McpTaskCheck "* ]]
+  [[ "$joined" == *" ReadCloudSession "* ]]
+  [[ "$joined" == *" SavePlugin "* ]]
+  [[ "$joined" == *" ShareOnboardingGuide "* ]]
+}
+
 @test "tools the build no longer defines are not in tool names" {
   local joined=" ${_CLAUDE_TOOL_NAMES[*]} "
+  [[ "$joined" != *" ConnectGitHub "* ]]
+  [[ "$joined" != *" DesignSync "* ]]
   [[ "$joined" != *" Snip "* ]]
   [[ "$joined" != *" SubscribePR "* ]]
   [[ "$joined" != *" Tmux "* ]]
@@ -1393,7 +1569,7 @@ setup() {
 
 @test "variadic flags keep completing past their first value" {
   _simulate_completion "claude" "--tools" "Bash" "Rea" -- 3
-  [[ "${#COMPREPLY[@]}" -eq 5 ]]
+  [[ "${#COMPREPLY[@]}" -eq 6 ]]
   local joined=" ${COMPREPLY[*]} "
   [[ "$joined" == *" Read "* ]]
   [[ "$joined" == *" ReadMcpResourceTool "* ]]

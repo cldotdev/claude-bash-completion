@@ -6,9 +6,9 @@ Bash completion script for the Claude Code CLI, providing tab completion for bui
 
 ## Features
 
-- Auto-completion for all Claude Code built-in slash commands (134 commands)
-- Auto-completion for CLI flags and their values (82 flags)
-- Auto-completion for CLI subcommands (26 subcommands), each with its own sub-subcommands, flags, and values, down to `claude plugin marketplace add --scope`
+- Auto-completion for all Claude Code built-in slash commands (142 commands)
+- Auto-completion for CLI flags and their values (85 flags)
+- Auto-completion for CLI subcommands (28 subcommands), each with its own sub-subcommands, flags, and values, down to `claude plugin marketplace add --scope`
 - Auto-completion for built-in tool names on `--tools`, `--allowedTools`, and `--disallowedTools`
 - Auto-completion for recorded session titles and IDs on `--resume` and `-r`, most recent first
 - Auto-completion for background session IDs and names on `claude attach|logs|stop|kill|rm|respawn`, most recent first
@@ -16,7 +16,7 @@ Bash completion script for the Claude Code CLI, providing tab completion for bui
 - Slash command completion reaches inside an opening quote, which is where a command that carries arguments has to be typed
 - Filesystem fallback when no programmatic completion matches
 
-> Command, flag, and subcommand counts reflect Claude Code v2.1.327. The lists cover what a default account can actually run, including command aliases and entries that `claude --help` hides, such as `claude attach`. Commands that a feature flag leaves switched off are excluded, so completion never offers anything the CLI will refuse.
+> Command, flag, and subcommand counts reflect Claude Code v2.1.354. The lists cover what a default account can actually run, including command aliases and entries that `claude --help` hides, such as `claude daemon`. Commands that a feature flag leaves switched off are excluded, so completion never offers anything the CLI will refuse.
 
 ## Requirements
 

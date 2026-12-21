@@ -47,15 +47,15 @@ _claude_discover_commands() {
   done
 }
 
-# Built-in slash commands (134 commands as of v2.1.327)
+# Built-in slash commands (142 commands as of v2.1.354)
 _CLAUDE_BUILTIN_COMMANDS=(
-  /add-dir /advisor /allowed-tools /android
+  /add-dir /advisor /allowed-tools /android /app
   /artifact-capabilities /artifact-design /artifact-diagramming /artifacts
   /auto-mode-setup /autocompact /autofix-pr
   /background /bashes /batch /bg /branch /brief /btw /bug
-  /cd /checkpoint /checkup /chrome /claude-api /claude-in-chrome /clear /code-review /color
+  /cd /changelog /checkpoint /checkup /chrome /claude-api /claude-in-chrome /clear /code-review /color
   /compact /config /context /continue /copy /cost
-  /dataviz /debug /deep-research /design /design-login /design-sync /diff /doctor
+  /dataviz /debug /deep-research /design /design-sync /desktop /diff /doctor
   /effort /exit /export /extra-usage
   /fast /feedback /fewer-permission-prompts /focus /fork
   /goal
@@ -70,18 +70,18 @@ _CLAUDE_BUILTIN_COMMANDS=(
   /radio /rate-limit-options /rc /recap /release-notes /reload-plugins /reload-skills /remote-control
   /remote-env /rename /reset /resume /review /rewind /routines /run /run-skill-generator
   /sandbox /schedule /scroll-speed /security-review /settings
-  /setup-bedrock /setup-vertex /share
-  /simplify /skills /stats /status /statusline /stickers /subtask
+  /setup-bedrock /setup-vertex /share /ship /ship:review /ship:steward
+  /simplify /skills /slides /stats /status /statusline /steward /stickers /subtask
   /tasks /team-onboarding /teleport /terminal-setup /theme /tp /tui
   /ultrareview /undo /update-config /upgrade /usage /usage-credits
-  /verify /voice /web-setup /workflow-authoring /workflows
+  /verify /voice /web-setup /whiteboard /workflow-authoring /workflows
 )
 
-# CLI flags (82 flags as of v2.1.327)
+# CLI flags (85 flags as of v2.1.354)
 _CLAUDE_FLAGS=(
   --add-dir --advisor
   --agent --agents
-  --allow-dangerously-skip-permissions
+  --allow-account-switch --allow-dangerously-skip-permissions
   --allowedTools --allowed-tools
   --append-subagent-system-prompt-file
   --append-system-prompt --append-system-prompt-file
@@ -90,7 +90,7 @@ _CLAUDE_FLAGS=(
   --chrome --client-data-url --cloud
   -c --continue
   --dangerously-skip-permissions
-  -d --debug --debug-file
+  -d --debug --debug-file --desktop
   --disable-slash-commands
   --disallowedTools --disallowed-tools
   --effort --environment
@@ -101,7 +101,7 @@ _CLAUDE_FLAGS=(
   --include-hook-events --include-partial-messages
   --input-format
   --json-schema
-  --max-budget-usd --mcp-config --model
+  --max-budget-usd --mcp-config --metadata --model
   -n --name --no-chrome --no-session-persistence
   --output-format
   --permission-mode --permission-prompt-tool --permission-prompts
@@ -119,18 +119,22 @@ _CLAUDE_FLAGS=(
   -w --worktree
 )
 
-# CLI subcommands (26 subcommands as of v2.1.327)
+# CLI subcommands (28 subcommands as of v2.1.354)
 _CLAUDE_SUBCOMMANDS=(
-  agents attach auth auto-mode daemon doctor gateway import install kill
-  logs mcp plugin plugins project purge rc remote-control respawn rm
-  self-hosted-runner setup-token stop ultrareview update upgrade
+  accept-program agents attach auth auto-mode daemon doctor gateway import
+  install kill logs mcp plugin plugins project purge rc remote-control respawn
+  rm self-hosted-agent-proxy self-hosted-runner setup-token stop ultrareview
+  update upgrade
 )
 
 # Effort levels (shared by --effort flag and /code-review command)
 _CLAUDE_EFFORT_LEVELS=(low medium high xhigh max)
 
 # Flags accepted by the /code-review command (shared by both flag paths)
-_CLAUDE_CODE_REVIEW_FLAGS=(--comment --fix --max-findings --no-post --post)
+_CLAUDE_CODE_REVIEW_FLAGS=(
+  --comment --fix --include-nits --include-pre-existing --max-findings --no-post
+  --post --stack
+)
 
 # Positional values accepted by the /code-review command: the effort levels
 # plus "ultra", which escalates the review to the cloud-hosted /ultrareview
@@ -153,8 +157,8 @@ _CLAUDE_VALUE_FLAGS=(
   --betas --cloud -d --debug --debug-file --disallow-tools
   --disallowedTools --disallowed-tools
   --effort --environment --fallback-model --file --from-pr
-  --input-format --json-schema --max-budget-usd --mcp-config --model
-  -n --name --output-format --permission-mode --permission-prompt-tool
+  --input-format --json-schema --max-budget-usd --mcp-config --metadata
+  --model -n --name --output-format --permission-mode --permission-prompt-tool
   --permission-prompts --plugin-dir --plugin-url
   --prompt-suggestions --remote-control --remote-control-session-name-prefix
   -r --resume --session-id --setting-sources --settings
@@ -172,29 +176,28 @@ _CLAUDE_VARIADIC_FLAGS=(
 
 # Built-in tool names accepted by --tools, --allowedTools, and --disallowedTools.
 # `claude --help` carries no listing and the CLI accepts unknown names without
-# complaint, so this mirrors the name constants in the v2.1.327 binary: the
-# strings it defines and then passes as a tool's `name`. MCP and
+# complaint, so this mirrors the tool names the v2.1.354 binary carries. MCP and
 # self-hosted-runner tools are left out: those names come from a connected
 # server, not from the build. "default" comes from the --tools help text.
 _CLAUDE_TOOL_NAMES=(
   Agent AskUserQuestion Artifact ArtifactCheck ArtifactComments ArtifactData
   Bash Brief
-  ClaudeDesign ConnectGitHub CronCreate CronDelete CronList
-  DesignSync
+  ClaudeDesign CodeHost CronCreate CronDelete CronList
   Edit EndConversation EnterPlanMode EnterWorktree ExitPlanMode ExitWorktree
   GetGoal Glob Grep
   KillShell
   LS LSP ListAgents ListConnectors ListMcpResourcesTool ListPeers
   ListPlugins ListSkills
-  Monitor MultiEdit
+  McpEvents McpTaskCheck Monitor MultiEdit
   NotebookEdit NotebookRead
   ObserverReport OfferChromeSetup
   PauseGoal PowerShell Projects PublishPlugin PushNotification
-  REPL Read ReadMcpResourceDirTool ReadMcpResourceTool ReadNotifications
-  ReadWidgetContext RefreshMcpTools RemoteTrigger ReportFindings
-  ScheduleWakeup SearchMcpRegistry SearchPlugins SearchSkills
+  REPL Read ReadCloudSession ReadMcpResourceDirTool ReadMcpResourceTool
+  ReadNotifications ReadWidgetContext RefreshMcpTools RemoteTrigger
+  ReportFindings
+  SavePlugin ScheduleWakeup SearchMcpRegistry SearchPlugins SearchSkills
   SendFeedback SendFile SendMessage SendToProject SendToProjectContext
-  SendUserFile SendUserMessage SetGoal
+  SendUserFile SendUserMessage SetGoal ShareOnboardingGuide
   Skill SubagentHandback SuggestConnectors SuggestPluginInstall SuggestSkills
   Task TaskCreate TaskGet TaskList TaskStop TaskUpdate
   TodoWrite ToolSearch
@@ -220,7 +223,8 @@ _CLAUDE_PLUGIN_CLI_SUBCOMMANDS=(
 _CLAUDE_PLUGIN_CLI_MARKETPLACE_SUBCOMMANDS=(add list remove rm update)
 # `claude project purge` is the old name of `claude purge` and still runs.
 _CLAUDE_PROJECT_SUBCOMMANDS=(purge)
-_CLAUDE_SELF_HOSTED_RUNNER_SUBCOMMANDS=(doctor orchestrator setup)
+_CLAUDE_SELF_HOSTED_AGENT_PROXY_SUBCOMMANDS=(doctor download run status)
+_CLAUDE_SELF_HOSTED_RUNNER_SUBCOMMANDS=(decode-token doctor orchestrator setup)
 
 # How many of a project's transcripts are read for their titles. The live
 # title is the last record in a transcript, so every transcript opened is read
@@ -605,7 +609,7 @@ _claude_complete()
   # Flag and slash command argument value completions
   case "$value_flag" in
     --advisor|--model|--fallback-model|--judge-model|/model)
-      mapfile -t COMPREPLY < <(compgen -W "default best sonnet opus haiku fable sonnet[1m] opus[1m] fable[1m] opusplan claude-fable-5-2 claude-fable-5-2[1m] claude-fable-5-1 claude-fable-5-1[1m] claude-fable-5 claude-fable-5[1m] claude-mythos-5-2 claude-mythos-5-2[1m] claude-mythos-5-1 claude-mythos-5-1[1m] claude-mythos-5 claude-mythos-5[1m] claude-opus-5-5 claude-opus-5-5[1m] claude-opus-5 claude-opus-5[1m] claude-sonnet-5-5 claude-sonnet-5-5[1m] claude-sonnet-5 claude-sonnet-5[1m] claude-haiku-5-5 claude-haiku-5-5[1m] claude-opus-4-8 claude-opus-4-8[1m] claude-opus-4-7 claude-opus-4-7[1m] claude-opus-4-6 claude-opus-4-6[1m] claude-sonnet-4-6 claude-sonnet-4-6[1m] claude-haiku-4-5 claude-haiku-4-5-20251001" -- "$cur")
+      mapfile -t COMPREPLY < <(compgen -W "default best sonnet opus haiku fable sonnet[1m] opus[1m] fable[1m] opusplan claude-fable-5-2 claude-fable-5-2[1m] claude-fable-5-1 claude-fable-5-1[1m] claude-fable-5 claude-fable-5[1m] claude-mythos-5-2 claude-mythos-5-2[1m] claude-mythos-5-1 claude-mythos-5-1[1m] claude-mythos-5 claude-mythos-5[1m] claude-opus-5-6 claude-opus-5-6[1m] claude-opus-5-5 claude-opus-5-5[1m] claude-opus-5 claude-opus-5[1m] claude-sonnet-5-6 claude-sonnet-5-6[1m] claude-sonnet-5-5 claude-sonnet-5-5[1m] claude-sonnet-5 claude-sonnet-5[1m] claude-haiku-5-5 claude-haiku-5-5[1m] claude-opus-4-8 claude-opus-4-8[1m] claude-opus-4-7 claude-opus-4-7[1m] claude-opus-4-6 claude-opus-4-6[1m] claude-sonnet-4-6 claude-sonnet-4-6[1m] claude-haiku-4-5 claude-haiku-4-5-20251001" -- "$cur")
       return 0
       ;;
     --output-format)
@@ -701,7 +705,7 @@ _claude_complete()
       ;;
     --mcp-config|--system-prompt-file|--append-system-prompt-file|\
     --append-subagent-system-prompt-file|--settings|--debug-file|\
-    --drain-marker-file|--hold-idle-file)
+    --drain-marker-file|--hold-idle-file|--key-file)
       _claude_filedir
       return 0
       ;;
@@ -731,6 +735,10 @@ _claude_complete()
       sub_idx="$_claude_word_idx"
     fi
     case "$cmd" in
+      accept-program|doctor|setup-token|update|upgrade)
+        _claude_reply_subcommand "$cur" "-h --help"
+        return 0
+        ;;
       agents)
         _claude_reply_subcommand "$cur" "--add-dir --agent --all --allow-dangerously-skip-permissions --cwd --dangerously-skip-permissions --effort --json --mcp-config --model --permission-mode --plugin-dir --restricted --setting-sources --settings --strict-mcp-config -h --help"
         return 0
@@ -782,12 +790,14 @@ _claude_complete()
         esac
         return 0
         ;;
-      doctor|setup-token|update|upgrade)
-        _claude_reply_subcommand "$cur" "-h --help"
-        return 0
-        ;;
       gateway)
-        _claude_reply_subcommand "$cur" "--config -h --help"
+        case "$prev" in
+          --check)
+            mapfile -t COMPREPLY < <(compgen -W "config" -- "$cur")
+            return 0
+            ;;
+        esac
+        _claude_reply_subcommand "$cur" "--check --config -h --help"
         return 0
         ;;
       import)
@@ -810,7 +820,7 @@ _claude_complete()
             ;;
         esac
         case "$sub" in
-          add) _claude_reply_subcommand "$cur" "--callback-port --client-id --client-secret -e --env -H --header -s --scope -t --transport -h --help" "" ;;
+          add) _claude_reply_subcommand "$cur" "--callback-port --client-id --client-secret -e --env -H --header -s --scope -t --transport --web -h --help" "" ;;
           add-json) _claude_reply_subcommand "$cur" "--client-secret -s --scope -h --help" "" ;;
           add-from-claude-desktop|remove) _claude_reply_subcommand "$cur" "-s --scope -h --help" "" ;;
           login) _claude_reply_subcommand "$cur" "--no-browser -h --help" "" ;;
@@ -901,8 +911,19 @@ _claude_complete()
         _claude_reply_jobs "$cur" "$sub" "--all -h --help" running none
         return 0
         ;;
+      self-hosted-agent-proxy)
+        case "$sub" in
+          doctor|download|run|status) _claude_reply_subcommand "$cur" "--api-url --key-file -h --help" "" ;;
+          *) _claude_reply_subcommand "$cur" "--api-url --key-file -h --help" "${_CLAUDE_SELF_HOSTED_AGENT_PROXY_SUBCOMMANDS[*]}" ;;
+        esac
+        return 0
+        ;;
       self-hosted-runner)
         case "$prev" in
+          --health-host)
+            mapfile -t COMPREPLY < <(compgen -W "127.0.0.1" -- "$cur")
+            return 0
+            ;;
           --host-config-snapshot)
             mapfile -t COMPREPLY < <(compgen -W "disk memory" -- "$cur")
             return 0
@@ -917,9 +938,10 @@ _claude_complete()
             ;;
         esac
         case "$sub" in
-          orchestrator) _claude_reply_subcommand "$cur" "--agent-proxy-url --api-url --debug-dir --environment-secret-file --expected-spawn-seconds --health-port --hook-concurrency --hook-timeout --hooks-dir --log-level --min-idle --scm-connector-ca-file --scm-connector-host --scm-connector-host-rewrite --scm-connector-id --scm-connector-provider --shutdown-drain-sec -h --help" "" ;;
+          orchestrator) _claude_reply_subcommand "$cur" "--agent-proxy-url --api-url --debug-dir --environment-secret-file --expected-spawn-seconds --health-host --health-port --hook-concurrency --hook-label --hook-timeout --hooks-dir --log-level --min-idle --no-agent-proxy-session-tokens --scm-connector-ca-file --scm-connector-host --scm-connector-host-rewrite --scm-connector-id --scm-connector-provider --shutdown-drain-sec -h --help" "" ;;
+          decode-token) _claude_reply_subcommand "$cur" "--api-url --header --no-check-expiry --no-verify -h --help" "" ;;
           doctor|setup) _claude_reply_subcommand "$cur" "-h --help" "" ;;
-          *) _claude_reply_subcommand "$cur" "--agent-proxy-url --api-url --base-dir --capacity --checkout-hook-timeout-min --client-label --configure-git --confine-repo-settings --debug-token-dir --defer-shutdown-max-min --diff-finds-nested-repository --drain-grace-sec --drain-marker-file --drain-wait-sec --environment-secret-file --exec-path --exit-if-unused-min --git-host-rewrite --git-ssh-rewrite --health-port --hold-idle-file --hooks-dir --host-config-snapshot --kill-session-after-min --lock-to-account --log-file --log-level --max-hold-min --nested-model-access --nested-model-allow --nested-model-call-budget --post-session-hook-timeout-sec --proxy-authorization-command --proxy-authorization-file --push-outcome-on-release --release-idle-session-min --remove-session-state --retire-at --server-auto-mode-lists --session-stop-grace-sec --startup-timeout-min --trust-workspace --use-anthropic-gh --use-anthropic-git-proxy -h --help" "${_CLAUDE_SELF_HOSTED_RUNNER_SUBCOMMANDS[*]}" ;;
+          *) _claude_reply_subcommand "$cur" "--agent-proxy-url --api-url --base-dir --capacity --checkout-hook-timeout-min --client-label --configure-git --confine-repo-settings --debug-token-dir --defer-shutdown-max-min --diff-finds-nested-repository --drain-grace-sec --drain-marker-file --drain-wait-sec --environment-secret-file --exec-path --exit-if-unused-min --git-host-rewrite --git-ssh-rewrite --health-host --health-port --hide-token-from-sandbox --hold-idle-file --hooks-dir --host-config-snapshot --kill-session-after-min --lock-to-account --log-file --log-file-no-follow --log-level --max-hold-min --nested-model-access --nested-model-allow --nested-model-call-budget --no-agent-proxy-session-tokens --post-session-hook-timeout-sec --proxy-authorization-command --proxy-authorization-file --push-outcome-on-release --release-idle-session-min --remove-session-state --repository-folder --retire-at --server-auto-mode-lists --session-stop-grace-sec --start-dir --startup-timeout-min --trust-workspace --use-anthropic-gh --use-anthropic-git-proxy -h --help" "${_CLAUDE_SELF_HOSTED_RUNNER_SUBCOMMANDS[*]}" ;;
         esac
         return 0
         ;;

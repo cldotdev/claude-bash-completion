@@ -260,9 +260,15 @@ _claude_find_word() {
   _claude_word_idx=0
   for ((i = start; i < ${#scanned[@]}; i++)); do
     if [[ "${scanned[i]}" == -* ]]; then
-      if _claude_is_value_flag "${scanned[i]}" && [[ "${scanned[i + 1]-}" != -* ]]; then
+      if _claude_is_value_flag "${scanned[i]}" && [[ "${scanned[i + 1]-}" != [-=]* ]]; then
         ((i++))
       fi
+      # COMP_WORDBREAKS holds "=", so --flag=value and key=value each arrive
+      # as three words, and --flag=key=value as five. Break characters in a row
+      # share one word, so a value that starts with one yields "==" or "=:".
+      while [[ "${scanned[i + 1]-}" == =* ]]; do
+        ((i += 2))
+      done
       continue
     fi
     _claude_word="${scanned[i]}"
@@ -308,6 +314,7 @@ _claude_reply_ordered() {
 # Args: current word, flag list, word list (empty when the subcommand takes
 # only a free-form argument).
 _claude_reply_subcommand() {
+  [[ -z "${after_equals-}" ]] || return 0
   if [[ "$1" == -* ]]; then
     mapfile -t COMPREPLY < <(compgen -W "$2" -- "$1")
   else
@@ -467,23 +474,31 @@ _claude_reply_jobs() {
   _claude_reply_values "$1" "${_claude_job_names[@]}" "${offer_ids[@]}"
 }
 
+# Advance pos past the next occurrence of a word in COMP_LINE, and leave the
+# text skipped to reach it in gap. Fails, changing neither, when the word is
+# empty or not there.
+# Args: word.
+_claude_skip_word() {
+  local rest="${COMP_LINE:pos}"
+  [[ -n "$1" && "$rest" == *"$1"* ]] || return 1
+  gap="${rest%%"$1"*}"
+  pos=$((pos + ${#gap} + ${#1}))
+}
+
 # Rebuild words, cword, cur, and prev with colon-separated words kept whole.
 # Stands in for the -n option of the bash-completion parsers where the package
 # is absent. COMP_WORDS alone cannot tell `a:b` from `a : b`, so adjacency is
 # read off COMP_LINE; where the shell leaves it unset, nothing is joined and
 # the raw arrays come through as before.
 _claude_word_list() {
-  local i word rest gap adjacent last pos=0
+  local i word gap adjacent last pos=0
   words=()
   cword=-1
   for ((i = 0; i < ${#COMP_WORDS[@]}; i++)); do
     word="${COMP_WORDS[i]}"
     adjacent=""
-    if [[ -n "$word" && "${COMP_LINE:pos}" == *"$word"* ]]; then
-      rest="${COMP_LINE:pos}"
-      gap="${rest%%"$word"*}"
-      pos=$((pos + ${#gap} + ${#word}))
-      [[ -n "$gap" ]] || adjacent=1
+    if _claude_skip_word "$word" && [[ -z "$gap" ]]; then
+      adjacent=1
     fi
     last=$((${#words[@]} - 1))
     if [[ -n "$adjacent" && "$last" -ge 0 ]] &&
@@ -506,6 +521,23 @@ _claude_word_list() {
   if [[ "$cword" -gt 0 ]]; then
     prev="${words[cword - 1]}"
   fi
+}
+
+# Give `--flag= word` the empty value that bash leaves out. Split at the "=", it
+# yields the same words as `--flag=word`, and only COMP_LINE still shows the
+# space between them. Adjusts words, cword, and prev in place, up to the cursor.
+_claude_restore_empty_values() {
+  local i gap pos=0
+  [[ "$COMP_LINE" == *=* ]] || return 0
+  for ((i = 0; i < cword; i++)); do
+    _claude_skip_word "${words[i]}" || continue
+    if [[ "${words[i]}" == =* && "${COMP_LINE:pos:1}" == [[:space:]] ]]; then
+      ((i++))
+      words=("${words[@]:0:i}" "" "${words[@]:i}")
+      ((cword++))
+      prev="${words[cword - 1]}"
+    fi
+  done
 }
 
 # Drop the part of each candidate that bash will not replace. Bash rewrites
@@ -577,6 +609,7 @@ _claude_complete()
   else
     _claude_word_list
   fi
+  _claude_restore_empty_values
 
   # Completion can start inside an opening quote, which bash keeps in the
   # current word. Slash command names hold nothing that needs quoting, so
@@ -584,6 +617,18 @@ _claude_complete()
   case "$cur" in
     [\'\"]/*) cur="${cur:1}" ;;
   esac
+
+  # In --flag=value the word before the cursor is the "=" rather than the flag,
+  # and right after --flag= the "=" is itself the current word. after_equals
+  # tells the helpers below that a value goes here, not a flag or a subcommand.
+  local after_equals=""
+  if [[ "$cur" == "=" && "$prev" == -* ]]; then
+    after_equals=1
+    cur=""
+  elif [[ "$prev" == =* ]]; then
+    after_equals=1
+    [[ "${words[cword - 2]}" == -* ]] && prev="${words[cword - 2]}"
+  fi
 
   # A flag whose value is optional, followed by a word starting with a dash,
   # means the user moved on to the next flag rather than typing the value.
@@ -595,12 +640,14 @@ _claude_complete()
   esac
 
   # A variadic flag governs every value word that follows it, not just the
-  # first, so `--add-dir a b` keeps completing directories.
+  # first, so `--add-dir a b` keeps completing directories. Joined to a value
+  # by "=", it takes that one alone.
   local value_flag="$prev" i
   if [[ "$cur" != -* ]]; then
     for ((i = cword - 1; i > 0; i--)); do
       if [[ "${words[i]}" == -* ]]; then
-        _claude_flag_in "${words[i]}" "${_CLAUDE_VARIADIC_FLAGS[@]}" && value_flag="${words[i]}"
+        [[ "${words[i + 1]}" != =* ]] &&
+          _claude_flag_in "${words[i]}" "${_CLAUDE_VARIADIC_FLAGS[@]}" && value_flag="${words[i]}"
         break
       fi
     done
@@ -951,6 +998,9 @@ _claude_complete()
         ;;
     esac
   fi
+
+  # What follows an "=" is a value, so none of the lists below apply to it.
+  [[ -z "$after_equals" ]] || return 0
 
   # Flag completions
   if [[ "$cur" == -* ]]; then

@@ -26,19 +26,22 @@ _simulate_completion() {
 
 # Helper: simulate completion from a literal command line, with the cursor at
 # its end. Splits the line into COMP_WORDS the way bash does, so that a word
-# carrying a colon arrives in the fragments a real shell would hand over.
+# carrying a colon or an equals sign arrives in the fragments a real shell
+# would hand over, with a run of the two kept as one fragment.
 # Usage: _simulate_line "claude -r dev:cleanbot:"
 _simulate_line() {
-  local line="$1" field head
+  local line="$1" field head run
   local -a fields
   read -r -a fields <<< "$line"
   COMP_WORDS=()
   for field in "${fields[@]}"; do
-    while [[ "$field" == *:* ]]; do
-      head="${field%%:*}"
+    while [[ "$field" == *[:=]* ]]; do
+      head="${field%%[:=]*}"
       [[ -n "$head" ]] && COMP_WORDS+=("$head")
-      COMP_WORDS+=(":")
-      field="${field#*:}"
+      field="${field#"$head"}"
+      run="${field%%[^:=]*}"
+      COMP_WORDS+=("$run")
+      field="${field#"$run"}"
     done
     [[ -n "$field" ]] && COMP_WORDS+=("$field")
   done
@@ -838,6 +841,81 @@ setup() {
   local joined=" ${_CLAUDE_FLAGS[*]} "
   [[ "$joined" == *" --allow-account-switch "* ]]
   [[ "$joined" == *" --metadata "* ]]
+}
+
+@test "subcommand is found past --metadata and its value" {
+  _simulate_line "claude --metadata size=large mc"
+  [[ "${COMPREPLY[*]}" == "mcp" ]]
+  _simulate_line "claude --metadata=size=large mc"
+  [[ "${COMPREPLY[*]}" == "mcp" ]]
+}
+
+@test "subcommand is found past a flag joined to its value by an equals sign" {
+  _simulate_line "claude --model=opus mc"
+  [[ "${COMPREPLY[*]}" == "mcp" ]]
+  _simulate_line "claude --model=opus mcp add-j"
+  [[ "${COMPREPLY[*]}" == "add-json" ]]
+}
+
+@test "a value completes right after the equals sign" {
+  _simulate_line "claude --effort="
+  [[ "${COMPREPLY[*]}" == "${_CLAUDE_EFFORT_LEVELS[*]}" ]]
+  _simulate_line "claude --tools="
+  [[ "${#COMPREPLY[@]}" -eq "${#_CLAUDE_TOOL_NAMES[@]}" ]]
+}
+
+@test "a value completes from what is typed after the equals sign" {
+  _simulate_line "claude --effort=lo"
+  [[ "${COMPREPLY[*]}" == "low" ]]
+  _simulate_line "claude mcp add --scope=us"
+  [[ "${COMPREPLY[*]}" == "user" ]]
+}
+
+@test "subcommands are not offered as a value after an equals sign" {
+  _simulate_line "claude --model=d"
+  [[ "${COMPREPLY[*]}" == "default" ]]
+  _simulate_line "claude --name="
+  [[ "${#COMPREPLY[@]}" -eq 0 ]]
+  _simulate_line "claude --metadata size=l"
+  [[ "${#COMPREPLY[@]}" -eq 0 ]]
+  _simulate_line "claude self-hosted-runner --api-url="
+  [[ "${#COMPREPLY[@]}" -eq 0 ]]
+}
+
+@test "a flag can follow an equals sign that leaves the value empty" {
+  _simulate_line "claude --tools= --mo"
+  [[ "${COMPREPLY[*]}" == "--model" ]]
+  _simulate_line "claude --tools= --model opus mc"
+  [[ "${COMPREPLY[*]}" == "mcp" ]]
+}
+
+@test "a subcommand can follow an equals sign that leaves the value empty" {
+  _simulate_line "claude --name= mc"
+  [[ "${COMPREPLY[*]}" == "mcp" ]]
+  _simulate_line "claude --name= mcp add-j"
+  [[ "${COMPREPLY[*]}" == "add-json" ]]
+  _simulate_line "claude --model= "
+  [[ "${COMPREPLY[*]}" == "${_CLAUDE_SUBCOMMANDS[*]}" ]]
+}
+
+@test "a subcommand is found past a value that starts or ends with an equals sign or a colon" {
+  _simulate_line "claude --name== mc"
+  [[ "${COMPREPLY[*]}" == "mcp" ]]
+  _simulate_line "claude --name==demo mc"
+  [[ "${COMPREPLY[*]}" == "mcp" ]]
+  _simulate_line "claude --name=demo== mc"
+  [[ "${COMPREPLY[*]}" == "mcp" ]]
+  _simulate_line "claude --name=:demo mc"
+  [[ "${COMPREPLY[*]}" == "mcp" ]]
+  _simulate_line "claude --name=: mcp add-j"
+  [[ "${COMPREPLY[*]}" == "add-json" ]]
+}
+
+@test "a variadic flag takes one value after an equals sign" {
+  _simulate_line "claude --tools=Bash mc"
+  [[ "${COMPREPLY[*]}" == "mcp" ]]
+  _simulate_line "claude --tools=ToolS"
+  [[ "${COMPREPLY[*]}" == "ToolSearch" ]]
 }
 
 @test "_CLAUDE_FLAGS array has 85 entries" {
